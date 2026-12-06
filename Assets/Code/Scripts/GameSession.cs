@@ -1,15 +1,21 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Video;
 using System.Linq;
 
 namespace Desconecta
 {
     /// <summary>Identifies the active screen and determines which gameplay systems should respond to input.</summary>
-    public enum SessionScreen { Home, Playing, Decision, Paused, Results }
+    public enum SessionScreen { Home, Playing, Decision, Paused, Results, Intro }
 
     /// <summary>Coordinates mission state, exploration, collectible coins, interface updates, audio feedback, and accessibility preferences.</summary>
     public sealed class GameSession : MonoBehaviour
     {
+        private const float IntroStartTimeout = 15f;
+        private VideoPlayer introPlayer;
+        private AudioSource introAudio;
+        private float introStartDeadline;
+
         /// <summary>Provides the scene-wide session instance used by gameplay components.</summary>
         public static GameSession Instance { get; private set; }
         /// <summary>Situations the player must inspect and resolve during the mission.</summary>
@@ -64,6 +70,8 @@ namespace Desconecta
         public float Sensitivity { get; private set; }
         /// <summary>Unscaled time until the current caption should remain prominent.</summary>
         public float CaptionUntil { get; private set; }
+        /// <summary>Current decoded frame while the introduction is playing.</summary>
+        public Texture IntroTexture => introPlayer != null && introPlayer.frame >= 0 ? introPlayer.texture : null;
 
         // Establishes the shared session, restores preferences, creates progress trackers, and applies audio settings.
         private void Awake()
@@ -87,6 +95,13 @@ namespace Desconecta
         // Advances mission time, handles global keyboard commands, and routes shortcut actions.
         private void Update()
         {
+            if (Screen == SessionScreen.Intro)
+            {
+                if (GameInput.Pressed(Keyboard.current?.escapeKey, KeyCode.Escape)) Begin();
+                else if (IntroTexture == null && Time.unscaledTime >= introStartDeadline)
+                    SkipUnavailableIntro("No llegó el primer fotograma.");
+                return;
+            }
             Progress.Tick(Time.deltaTime, Screen == SessionScreen.Playing);
             if (Screen == SessionScreen.Playing && Progress.Expired) Finish(false);
             var keyboard = Keyboard.current;
@@ -102,6 +117,44 @@ namespace Desconecta
                 else if (GameInput.Pressed(keyboard.digit2Key, KeyCode.Alpha2)) Answer(1);
             }
             if (Screen == SessionScreen.Playing && GameInput.Pressed(keyboard.hKey, KeyCode.H)) ShowHint();
+        }
+
+        /// <summary>Plays the introduction from the home screen before starting the mission.</summary>
+        public void StartIntro()
+        {
+            if (Screen != SessionScreen.Home) return;
+            if (introPlayer == null)
+            {
+                introAudio = gameObject.AddComponent<AudioSource>();
+                introAudio.playOnAwake = false;
+                introAudio.spatialBlend = 0f;
+
+                introPlayer = gameObject.AddComponent<VideoPlayer>();
+                introPlayer.playOnAwake = false;
+                introPlayer.renderMode = VideoRenderMode.APIOnly;
+                introPlayer.source = VideoSource.Url;
+                introPlayer.url = Application.streamingAssetsPath + "/DesconectaIntro.mp4";
+                introPlayer.audioOutputMode = VideoAudioOutputMode.AudioSource;
+                introPlayer.timeUpdateMode = VideoTimeUpdateMode.DSPTime;
+                introPlayer.controlledAudioTrackCount = 1;
+                introPlayer.EnableAudioTrack(0, true);
+                introPlayer.SetTargetAudioSource(0, introAudio);
+                introPlayer.prepareCompleted += player => { if (Screen == SessionScreen.Intro) player.Play(); };
+                introPlayer.loopPointReached += _ => { if (Screen == SessionScreen.Intro) Begin(); };
+                introPlayer.errorReceived += (_, error) => { if (Screen == SessionScreen.Intro) SkipUnavailableIntro(error); };
+            }
+
+            ApplyAudio();
+            if (musicSource != null) musicSource.Pause();
+            introStartDeadline = Time.unscaledTime + IntroStartTimeout;
+            SetScreen(SessionScreen.Intro);
+            introPlayer.Prepare();
+        }
+
+        private void SkipUnavailableIntro(string error)
+        {
+            Debug.LogWarning("No se pudo reproducir la introducción: " + error);
+            Begin();
         }
 
         /// <summary>Starts a fresh run by resetting situations, coins, explorer position, feedback, and mission progress.</summary>
@@ -195,7 +248,13 @@ namespace Desconecta
         // Synchronizes cursor state, ambient sounds, and the generated interface with the new screen.
         private void SetScreen(SessionScreen next)
         {
+            bool leavingIntro = Screen == SessionScreen.Intro && next != SessionScreen.Intro;
             Screen = next;
+            if (leavingIntro)
+            {
+                introPlayer.Stop();
+                if (musicSource != null) musicSource.UnPause();
+            }
             bool playing = next == SessionScreen.Playing;
             Cursor.lockState = playing ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !playing;
@@ -222,6 +281,11 @@ namespace Desconecta
         private void ApplyAudio()
         {
             if (musicSource != null) musicSource.volume = Muted ? 0 : MusicVolume;
+            if (introAudio != null)
+            {
+                introAudio.volume = MusicVolume;
+                introAudio.mute = Muted;
+            }
             if (feedbackSource != null) feedbackSource.mute = Muted;
             foreach (var situation in situations) if (situation != null) situation.UpdateVolume(Muted ? 0 : EffectsVolume);
         }

@@ -164,21 +164,47 @@ public static class CoinUpdateVerification
         foreach (var item in session.coins.Take(18)) session.CollectCoin(item);
         foreach (var target in session.situations) { session.Inspect(target); session.Answer(target.correctOption); }
         yield return null;
-        string ui = string.Join("\n", UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Where(t => t.isActiveAndEnabled).Select(t => t.text));
+        string ui = ReadScreenText();
         CheckResult("Victory includes coin points and preserves seven household objectives", session.Screen == SessionScreen.Results && session.Progress.Score == 700 && session.TotalScore == 880);
         CheckResult("Final results show 18 / 24, 75 percent and 180 bonus points", ui.Contains("18 / 24") && ui.Contains("75%") && ui.Contains("+180"));
+        CheckResult("Victory names all seven resolved situations and shows the final score",
+            ui.Contains("¡Victoria!") && ui.Contains("Situaciones resueltas · 7 / 7") && ui.Contains("Puntaje final · 880 puntos")
+            && session.situations.All(target => ui.Contains("• " + target.shortLabel)));
+        session.SetLargeText(true); yield return null;
+        CheckResult("Victory text fits with large text enabled", ScreenTextFits());
         CheckResult("Results block collection", !session.CollectCoin(session.coins[23]));
         session.Begin(); session.explorer.enabled = false;
         foreach (var item in session.coins) session.CollectCoin(item);
         CheckResult("Collecting all coins does not end the educational objectives", session.Coins.Complete && session.TotalScore == 240 && session.Screen == SessionScreen.Playing && !session.Progress.Won);
-        session.Begin(); session.explorer.enabled = false; session.SetUnlimited(false);
+        session.SetUnlimited(false);
+        session.Begin(); session.explorer.enabled = false;
+        CheckResult("New timed runs start at 120 seconds and reset statistics",
+            session.Progress.RemainingSeconds == 120 && session.Progress.ElapsedSeconds == 0 && session.Progress.IncorrectAnswers == 0);
+        var resolved = session.situations[0];
+        session.Inspect(resolved);
+        yield return null; yield return null;
+        CheckResult("Decision screen does not spend exploration time",
+            session.Progress.RemainingSeconds == 120 && session.Progress.ElapsedSeconds == 0);
+        session.Answer(1 - resolved.correctOption);
+        session.Answer(resolved.correctOption);
         foreach (var item in session.coins.Take(6)) session.CollectCoin(item);
-        session.Progress.Tick(601,true); yield return null; yield return null;
-        ui = string.Join("\n", UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Where(t => t.isActiveAndEnabled).Select(t => t.text));
+        session.Progress.Tick(119, true);
+        CheckResult("One second remains after 119 seconds of exploration",
+            session.Screen == SessionScreen.Playing && session.Progress.RemainingSeconds == 1);
+        session.Progress.Tick(1, true); yield return null; yield return null;
+        ui = ReadScreenText();
         CheckResult("Timeout also shows partial collection statistics", session.Screen == SessionScreen.Results && ui.Contains("6 / 24") && ui.Contains("25%") && ui.Contains("+60"));
-        session.SetLargeText(true); yield return null;
-        var stats = UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None).FirstOrDefault(t => t.text.Contains("25%"));
-        CheckResult("Final statistics fit their UI rect", stats != null && stats.preferredHeight <= stats.rectTransform.rect.height + 1);
+        CheckResult("Defeat shows resolved names, score, incorrect answers, and the elapsed time",
+            ui.Contains("Derrota") && ui.Contains("Situaciones resueltas · 1 / 7") && ui.Contains("• " + resolved.shortLabel)
+            && session.situations.Skip(1).All(target => !ui.Contains("• " + target.shortLabel))
+            && ui.Contains("Puntaje final · 160 puntos") && ui.Contains("Situaciones · 100 puntos")
+            && ui.Contains("Respuestas incorrectas · 1") && ui.Contains("Tiempo de exploración · 02:00"));
+        CheckResult("Defeat text fits with large text enabled", ScreenTextFits());
+        session.Begin();
+        session.Progress.Tick(120, true); yield return null; yield return null;
+        ui = ReadScreenText();
+        CheckResult("A run with no progress shows explicit zero results",
+            ui.Contains("Ninguna situación resuelta") && ui.Contains("Puntaje final · 0 puntos") && ui.Contains("Monedas · 0 / 24 (0%)"));
         session.SetReducedMotion(reduced); session.SetMuted(muted); session.SetMusic(music); session.SetEffects(effects); session.SetLargeText(large); session.SetUnlimited(unlimited);
         session.Begin(); session.explorer.enabled = true; session.Home();
         var report = new Report { unityVersion = Application.unityVersion, status = checks.All(c => c.passed) ? "passed" : "failed", coins = session.coins.Length, checks = checks.ToArray() };
@@ -187,6 +213,13 @@ public static class CoinUpdateVerification
         File.WriteAllText(Result, JsonUtility.ToJson(report,true));
         Debug.Log("COIN_VERIFY_FINISHED: " + report.status + " (" + checks.Count + " checks)");
     }
+
+    private static string ReadScreenText() => string.Join("\n",
+        UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Where(text => text.isActiveAndEnabled).Select(text => text.text));
+
+    private static bool ScreenTextFits() =>
+        UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Where(text => text.isActiveAndEnabled)
+            .All(text => text.preferredHeight <= text.rectTransform.rect.height + 1);
 
     [MenuItem("Desconecta/Coins/Run EditMode Tests")]
     public static void RunTests()

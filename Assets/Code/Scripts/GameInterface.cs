@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -19,6 +20,8 @@ namespace Desconecta
         private RectTransform canvas;
         // References to HUD labels updated every frame during active play.
         private Text scoreText, timeText, objectiveText, focusText, feedbackText, captionText, coinText;
+        private RawImage introImage;
+        private Text introLoading;
         // Tracks whether the accessibility options panel should replace the current menu.
         private bool optionsVisible;
         // First generated button, used as the default keyboard focus target.
@@ -59,6 +62,44 @@ namespace Desconecta
             firstButton = null;
             var session = GameSession.Instance;
             if (session.Screen == SessionScreen.Playing) { optionsVisible = false; BuildHud(stretch); return; }
+            if (session.Screen == SessionScreen.Intro) BuildIntro(stretch, session);
+            else BuildMenu(stretch, session);
+            if (firstButton != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(firstButton.gameObject);
+        }
+
+        private void BuildIntro(RectTransform root, GameSession session)
+        {
+            var backdrop = Panel(root, "IntroBackdrop", Color.black);
+            backdrop.anchorMin = Vector2.zero; backdrop.anchorMax = Vector2.one;
+            backdrop.offsetMin = backdrop.offsetMax = Vector2.zero;
+
+            var viewport = new GameObject("VideoViewport", typeof(RectTransform)).GetComponent<RectTransform>();
+            viewport.SetParent(root, false);
+            viewport.anchorMin = Vector2.zero; viewport.anchorMax = Vector2.one;
+            viewport.offsetMin = new Vector2(0, 96); viewport.offsetMax = Vector2.zero;
+
+            var frame = new GameObject("IntroVideo", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
+            frame.transform.SetParent(viewport, false);
+            introImage = frame.GetComponent<RawImage>();
+            introImage.color = Color.black;
+            introImage.raycastTarget = false;
+            var fitter = frame.GetComponent<AspectRatioFitter>();
+            fitter.aspectRatio = 16f / 9f;
+            fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+
+            introLoading = Label(viewport, "Cargando introducción…", 0, 0, 580, 80, Body, cream);
+            var loadingRect = introLoading.rectTransform;
+            loadingRect.anchorMin = loadingRect.anchorMax = loadingRect.pivot = new Vector2(.5f, .5f);
+            loadingRect.anchoredPosition = Vector2.zero;
+            introLoading.alignment = TextAnchor.MiddleCenter;
+
+            var skip = (RectTransform)ActionButton(root, "Omitir introducción", 0, 0, 400, 66, session.Begin, true).transform;
+            skip.anchorMin = skip.anchorMax = skip.pivot = new Vector2(.5f, 0);
+            skip.anchoredPosition = new Vector2(0, 16);
+        }
+
+        private void BuildMenu(RectTransform stretch, GameSession session)
+        {
             var backdrop = Panel(stretch, "Backdrop", new Color(0.025f,.06f,.08f,.9f));
             backdrop.anchorMin = Vector2.zero; backdrop.anchorMax = Vector2.one; backdrop.offsetMin = backdrop.offsetMax = Vector2.zero;
             var page = Panel(stretch, "MenuCard", cream);
@@ -70,7 +111,6 @@ namespace Desconecta
             else if (session.Screen == SessionScreen.Home) BuildHome(page);
             else if (session.Screen == SessionScreen.Decision) BuildDecision(page);
             else BuildResults(page);
-            if (firstButton != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(firstButton.gameObject);
         }
 
         // Builds the introductory controls and explains the exploration and household objectives.
@@ -80,7 +120,7 @@ namespace Desconecta
             Label(page, "Pequeñas acciones.\nUn hogar mejor.", 60, 100, 740, 150, 58, navy, true);
             Label(page, "Explora la casa, sigue las monedas doradas y resuelve 7 situaciones de agua, energía y gas. Tienes 2 minutos o el modo sin límite.", 60, 280, 700, 160, Body, navy);
             Label(page, "MOVERSE  Flechas o WASD\nMIRAR  Mouse · o Q/E y R/F\nREVISAR  Clic, Enter o Espacio\nDECIDIR  1 / 2 · PAUSA  Esc · PISTA  H", 60, 465, 720, 175, Body, navy);
-            ActionButton(page, "Comenzar recorrido", 60, 680, 710, 76, session.Begin, true);
+            ActionButton(page, "Comenzar recorrido", 60, 680, 710, 76, session.StartIntro, true);
             ActionButton(page, "Accesibilidad y sonido", 60, 772, 710, 60, () => { optionsVisible = true; RefreshScreen(); });
             var imagePanel = Panel(page, "Illustration", new Color32(229,235,215,255));
             Place(imagePanel, 825, 100, 450, 450);
@@ -122,21 +162,37 @@ namespace Desconecta
             ActionButton(page, "Volver al menú", 690, 745, 580, 70, () => { optionsVisible = false; session.Home(); });
         }
 
-        // Builds the final score, coin bonus, outcome message, and restart actions.
+        // Builds the mission outcome, resolved situations, and final statistics.
         private void BuildResults(RectTransform page)
         {
             var session = GameSession.Instance;
-            bool won = session.Progress.Won;
-            Label(page, won ? "¡Felicidades GANASTE!" : "DERROTA ¡Sigue intentando!", 60, 60, 1200, 80, 54, won ? green : red, true);
-            Label(page, won ? "¡Un hogar mejor!" : "Cada intento enseña", 60, 110, 1200, 110, 60, navy, true);
-            Label(page, session.Progress.Completed + " / 7 situaciones resueltas     ·     " + session.TotalScore + " puntos", 60, 255, 1200, 75, 42, green, true);
-            float percent = session.Coins.Total == 0 ? 0 : 100f * session.Coins.Collected / session.Coins.Total;
-            Label(page, "MONEDAS  " + session.Coins.Collected + " / " + session.Coins.Total + "   ·   " + percent.ToString("0") + "% recolectado   ·   +" + session.Coins.BonusScore + " puntos", 60, 330, 1200, 42, 28, green, true);
-            Label(page, won ? "Cerraste grifos, apagaste lo que no se utilizaba y elegiste pedir ayuda con el gas." : "El tiempo terminó. Puedes volver a empezar o activar el modo sin límite desde Accesibilidad.", 60, 370, 1200, 145, Body + 3, navy);
-            Label(page, "Lleva lo aprendido a casa:\n• Cierra el agua cuando no la necesitas.\n• Apaga luces y aparatos que no están en uso.\n• Pide a un adulto que revise la estufa.", 60, 530, 1200, 170, Body, navy);
+            var progress = session.Progress;
+            var coins = session.Coins;
+            bool won = progress.Won;
+            Label(page, won ? "¡Victoria!" : "Derrota", 60, 96, 1210, 80, 58, won ? green : red, true);
+            Label(page, won ? "Completaste la misión y ayudaste a cuidar tu hogar."
+                : "Se acabó el tiempo. Puedes volver a intentarlo o elegir el modo sin límite.",
+                60, 182, 1210, 90, Body, navy);
+
+            Label(page, $"Situaciones resueltas · {progress.Completed} / {progress.Total}", 60, 291, 580, 48, Body, green, true);
+            string resolved = progress.Completed == 0 ? "Ninguna situación resuelta." : string.Join("\n",
+                session.situations.Where(situation => situation.IsResolved).OrderBy(situation => situation.number)
+                    .Select(situation => $"• {situation.shortLabel}"));
+            Label(page, resolved, 60, 352, 580, 310, Body, navy);
+
+            Label(page, $"Puntaje final · {session.TotalScore} puntos", 690, 291, 580, 48, Body, green, true);
+            float percent = coins.Total == 0 ? 0 : 100f * coins.Collected / coins.Total;
+            Label(page, $"Situaciones · {progress.Score} puntos\nMonedas · {coins.Collected} / {coins.Total} ({percent:0}%)\n"
+                + $"Bonificación · +{coins.BonusScore} puntos", 690, 352, 580, 153, Body, navy);
+            Label(page, $"Respuestas incorrectas · {progress.IncorrectAnswers}\n"
+                + $"Tiempo de exploración · {FormatTime((long)Math.Round(progress.ElapsedSeconds))}", 690, 520, 580, 115, Body, navy);
+            Label(page, "Cierra el grifo, apaga lo que no uses y pide ayuda a un adulto con la estufa.",
+                60, 672, 1210, 64, Body, navy);
             ActionButton(page, "Jugar otra vez", 60, 750, 580, 70, session.Begin, true);
             ActionButton(page, "Ir al menú", 690, 750, 580, 70, session.Home);
         }
+
+        private static string FormatTime(long seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
 
         // Builds the in-game HUD for score, objectives, time, feedback, captions, and focused interactions.
         private void BuildHud(RectTransform root)
@@ -183,11 +239,22 @@ namespace Desconecta
                 if (next == null) next = firstButton;
                 if (next != null) EventSystem.current.SetSelectedGameObject(next.gameObject);
             }
+            if (session != null && session.Screen == SessionScreen.Intro && introImage != null)
+            {
+                var texture = session.IntroTexture;
+                if (texture != null && introImage.texture != texture)
+                {
+                    introImage.texture = texture;
+                    introImage.color = Color.white;
+                    introImage.GetComponent<AspectRatioFitter>().aspectRatio = (float)texture.width / texture.height;
+                    introLoading.gameObject.SetActive(false);
+                }
+            }
             if (session == null || session.Screen != SessionScreen.Playing || scoreText == null) return;
             scoreText.text = session.Progress.Completed + "/7  ·  " + session.TotalScore + " puntos";
             coinText.text = "MONEDAS  " + session.Coins.Collected + " / " + session.Coins.Total;
             int seconds = Mathf.CeilToInt(session.Progress.RemainingSeconds);
-            timeText.text = session.Progress.Unlimited ? "SIN LÍMITE" : "TIEMPO  " + (seconds/60).ToString("00") + ":" + (seconds%60).ToString("00");
+            timeText.text = session.Progress.Unlimited ? "SIN LÍMITE" : "TIEMPO  " + FormatTime(seconds);
             string list = "";
             foreach (var situation in session.situations) list += (situation.IsResolved ? "✓ " : "○ ") + situation.number + "  " + situation.shortLabel + "\n";
             objectiveText.text = list;
