@@ -25,7 +25,7 @@ namespace Desconecta
         public bool Finished => Won || Expired;
 
         /// <summary>Creates a mission tracker with a valid objective count and initial duration.</summary>
-        public MissionProgress(int total, float duration = 600f)
+        public MissionProgress(int total, float duration = 120f)
         {
             Total = System.Math.Max(1, total);
             RemainingSeconds = System.Math.Max(0f, duration);

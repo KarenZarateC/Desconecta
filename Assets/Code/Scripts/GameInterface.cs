@@ -27,6 +27,7 @@ namespace Desconecta
         private readonly Color cream = new Color32(250, 247, 236, 255);
         private readonly Color green = new Color32(29, 86, 67, 255);
         private readonly Color gold = new Color32(255, 206, 92, 255);
+        private readonly Color red = new Color32(200, 50, 50, 255);
 
         /// <summary>Returns the body text size selected by the current large-text accessibility setting.</summary>
         private int Body => GameSession.Instance != null && GameSession.Instance.LargeText ? 34 : 28;
@@ -77,7 +78,7 @@ namespace Desconecta
         {
             var session = GameSession.Instance;
             Label(page, "Pequeñas acciones.\nUn hogar mejor.", 60, 100, 740, 150, 58, navy, true);
-            Label(page, "Explora la casa, sigue las monedas doradas y resuelve 7 situaciones de agua, energía y gas. Tienes 10 minutos o el modo sin límite.", 60, 280, 700, 160, Body, navy);
+            Label(page, "Explora la casa, sigue las monedas doradas y resuelve 7 situaciones de agua, energía y gas. Tienes 2 minutos o el modo sin límite.", 60, 280, 700, 160, Body, navy);
             Label(page, "MOVERSE  Flechas o WASD\nMIRAR  Mouse · o Q/E y R/F\nREVISAR  Clic, Enter o Espacio\nDECIDIR  1 / 2 · PAUSA  Esc · PISTA  H", 60, 465, 720, 175, Body, navy);
             ActionButton(page, "Comenzar recorrido", 60, 680, 710, 76, session.Begin, true);
             ActionButton(page, "Accesibilidad y sonido", 60, 772, 710, 60, () => { optionsVisible = true; RefreshScreen(); });
@@ -126,6 +127,7 @@ namespace Desconecta
         {
             var session = GameSession.Instance;
             bool won = session.Progress.Won;
+            Label(page, won ? "¡Felicidades GANASTE!" : "DERROTA ¡Sigue intentando!", 60, 60, 1200, 80, 54, won ? green : red, true);
             Label(page, won ? "¡Un hogar mejor!" : "Cada intento enseña", 60, 110, 1200, 110, 60, navy, true);
             Label(page, session.Progress.Completed + " / 7 situaciones resueltas     ·     " + session.TotalScore + " puntos", 60, 255, 1200, 75, 42, green, true);
             float percent = session.Coins.Total == 0 ? 0 : 100f * session.Coins.Collected / session.Coins.Total;
