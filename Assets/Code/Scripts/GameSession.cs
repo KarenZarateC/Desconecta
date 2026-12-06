@@ -112,7 +112,7 @@ namespace Desconecta
             Coins.Reset();
             foreach (var coin in coins) if (coin != null) coin.ResetCoin();
             explorer.ResetPosition();
-            Feedback = "Sigue las monedas: recógelas al caminar (+10). Revisa los objetivos con Enter, Espacio o clic.";
+            Feedback = "Sigue las monedas: recógelas al caminar (+10 puntos). Revisa los objetivos con Enter, Espacio o clic.";
             Caption = "[Música ambiental suave]";
             Selected = null;
             SetScreen(SessionScreen.Playing);
