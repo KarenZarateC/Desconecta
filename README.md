@@ -22,9 +22,11 @@ Desconecta is a 3D educational game made with Unity for children ages 8–12. Se
 
 ## Gameplay
 
-Resolve seven household situations involving a kitchen faucet, bathroom faucet, living-room light, television, charger, lamp, and stove. Each correct answer awards **100 points**; an incorrect answer costs **25 points**, but the score cannot fall below zero. Players can retry, and each situation awards points only once. The ten-minute timer pauses on decision and pause screens; an optional unlimited-time setting is available.
+Select **Comenzar recorrido** to watch the one-minute introduction before exploring the house. Its original audio plays at the music volume set in **A tu ritmo**. Choose **Omitir introducción** or press Esc to start exploring immediately. The timer starts when exploration begins.
 
-Twenty-four optional 3D coins are distributed around the house. Walk into one to collect it for **10 points**. Coins spin while idle and play a collection animation; collecting all of them is not required to complete the mission. The final screen reports the collected count, percentage, coin bonus, and total score. With all seven situations solved without mistakes and all coins collected, the maximum score is **940**.
+Resolve seven household situations involving a kitchen faucet, bathroom faucet, living-room light, television, charger, lamp, and stove. Each correct answer awards **100 points**; an incorrect answer costs **25 points**, but the score cannot fall below zero. Players can retry, and each situation awards points only once. The two-minute timer runs only during exploration. An optional unlimited-time setting is available.
+
+Twenty-four optional 3D coins are distributed around the house. Walk into one to collect it for **10 points**. Coins spin while idle and play a collection animation; collecting all of them is not required to complete the mission. The victory and defeat screens list the situations resolved and show the final score, situation points, coin count and bonus, incorrect answers, and exploration time. With all seven situations solved without mistakes and all coins collected, the maximum score is **940**.
 
 The stove and charger situations teach players to ask an adult for help. Coins are restored when a new run begins.
 

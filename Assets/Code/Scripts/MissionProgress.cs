@@ -13,6 +13,10 @@ namespace Desconecta
         public int Completed => completed.Count;
         /// <summary>Current mission score after rewards and penalties.</summary>
         public int Score { get; private set; }
+        /// <summary>Number of incorrect answers submitted during the mission.</summary>
+        public int IncorrectAnswers { get; private set; }
+        /// <summary>Time spent exploring, including in unlimited mode.</summary>
+        public double ElapsedSeconds { get; private set; }
         /// <summary>Remaining active-play time in seconds.</summary>
         public float RemainingSeconds { get; private set; }
         /// <summary>When enabled, prevents active play from consuming the mission timer.</summary>
@@ -43,15 +47,18 @@ namespace Desconecta
         /// <summary>Removes the mistake penalty without allowing the score to become negative.</summary>
         public void Penalize()
         {
-            if (!Finished) Score = System.Math.Max(0, Score - 25);
+            if (Finished) return;
+            IncorrectAnswers++;
+            Score = System.Math.Max(0, Score - 25);
         }
 
         /// <summary>Consumes active-play time only while the mission is running and not configured as unlimited.</summary>
         public void Tick(float deltaTime, bool running)
         {
-            // Instructions, decisions, and pause screens never consume play time.
-            if (!running || Unlimited || Finished || deltaTime <= 0) return;
-            RemainingSeconds = System.Math.Max(0f, RemainingSeconds - deltaTime);
+            if (!running || Finished || deltaTime <= 0) return;
+            float activeSeconds = Unlimited ? deltaTime : System.Math.Min(deltaTime, RemainingSeconds);
+            ElapsedSeconds += activeSeconds;
+            if (!Unlimited) RemainingSeconds -= activeSeconds;
         }
     }
 }
